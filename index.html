@@ -2228,7 +2228,7 @@ function escapeHtml(s) {
 }
 
 function showFinal() {
-  $("#finalText").innerHTML = `Chúc mừng <b>${escapeHtml(CONFIG.name)}</b> đã khám phá hết 6 hộp bí mật ngày <b>${escapeHtml(CONFIG.date)}</b>!<br />Bạn đã rinh về <b>Cái Nịt Huyền Thoại</b> cùng phần quà <b>Siêu Hiếm: Bộ Sổ Tay Tweed &amp; Bình Giữ Nhiệt Champagne Gold</b> ✨ Chúc bạn tuổi mới luôn rạng rỡ, mạnh khỏe và tràn ngập niềm vui 💝`;
+  $("#finalText").innerHTML = `Chúc mừng <b>${escapeHtml(CONFIG.name)}</b> đã khám phá hết 6 hộp bí mật ngày <b>${escapeHtml(CONFIG.date)}</b>!<br />Bạn đã rinh về <b>Cái Nịt Huyền Thoại</b> cùng phần quà <b>Siêu Hiếm: Bộ Sổ Tay Tweed &amp; Bình Giữ Nhiệt Champagne Gold</b> ✨ Chúc bạn tuổi mới luôn rạng rỡ, mạnh khỏe và tràn ngập niềm vui 🎉<div style="margin-top:12px;padding:9px 16px;border-radius:14px;background:linear-gradient(90deg,#fff4d6,#ffe6f1);border:1.5px dashed #f59e0b;color:#b81d68;font-weight:800;font-size:15.5px;display:inline-block">🍽️ Đừng quên bữa ăn bạn mời nhé 😄</div>`;
   $("#finalIcons").innerHTML = state.collected
     .map(
       (g) => `<div class="final-item ${g.soldOut ? "soldout" : "won-item"}" title="${escapeHtml(g.title)}">
