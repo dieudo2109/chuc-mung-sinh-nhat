@@ -1754,8 +1754,10 @@ function explode(x, y, hue) {
     const a = (i / n) * Math.PI * 2;
     let vx, vy;
     if (kind < 0.3) {
-      vx = 16 * Math.pow(Math.sin(a), 3) * 0.28;
-      vy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * 0.28;
+      /* Pháo hoa vòng kép (2 tầng tròn đồng tâm, không hình trái tim) */
+      const ring = i % 2 === 0 ? 5.3 : 2.8;
+      vx = Math.cos(a) * ring;
+      vy = Math.sin(a) * ring;
     } else if (kind < 0.55) {
       vx = Math.cos(a) * 4.8; vy = Math.sin(a) * 4.8;
     } else {
