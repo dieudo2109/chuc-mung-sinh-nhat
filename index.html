@@ -1727,8 +1727,10 @@ let actx = null, master = null, sfx = null, soundOn = true;
 
 function freq(n) {
   const map = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-  const m = n.match(/([A-G])(#?)(\d)/);
-  return 440 * Math.pow(2, (12 * (+m[3] + 1) + map[m[1]] + (m[2] ? 1 : 0) - 69) / 12);
+  const m = String(n).match(/([A-G])([#b]?)(\d)/);
+  if (!m) return 440;
+  const alt = m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0;
+  return 440 * Math.pow(2, (12 * (+m[3] + 1) + map[m[1]] + alt - 69) / 12);
 }
 function tone(f, t, dur, vol, type, dest) {
   const o = actx.createOscillator(), g = actx.createGain();
@@ -1817,7 +1819,7 @@ const SFX = {
       const o = actx.createOscillator(), g = actx.createGain();
       o.type = "triangle";
       o.frequency.setValueAtTime(freq(n), t + dt);
-      if (n === "E4") o.frequency.linearRampToValueAtTime(freq("Eb4"), t + dt + d);
+      if (n === "E4") o.frequency.linearRampToValueAtTime(freq("D#4"), t + dt + d);
       g.gain.setValueAtTime(0.0001, t + dt);
       g.gain.exponentialRampToValueAtTime(0.28, t + dt + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dt + d);
@@ -2192,67 +2194,70 @@ async function runSpin(targetIndex) {
 
   const usingCoin = state.coins > 0;
   state.spinning = true;
-  if (usingCoin) {
-    state.coins--;
-    updateCoins();
-    flyCoin();
-    SFX.coin();
-    await wait(620);
-  } else {
-    updateCoins();
-    SFX.tick();
-    await wait(180);
-  }
-
-  const target = targetIndex ?? free[(Math.random() * free.length) | 0];
-  const cells = $$(".cell");
-
-  if (targetIndex === undefined && free.length > 1) {
-    const steps = (usingCoin ? 15 : 8) + free.length * 2;
-    let pos = (Math.random() * free.length) | 0;
-    for (let s = 0; s < steps || free[pos % free.length] !== target; s++) {
-      cells.forEach((c) => c.classList.remove("hot"));
-      cells[free[pos % free.length]].classList.add("hot");
+  try {
+    if (usingCoin) {
+      state.coins--;
+      updateCoins();
+      flyCoin();
+      SFX.coin();
+      await wait(620);
+    } else {
+      updateCoins();
       SFX.tick();
-      await wait(54 + Math.pow(s / steps, 2.2) * (usingCoin ? 230 : 140));
-      pos++;
-      if (s > steps + 12) break;
+      await wait(180);
     }
+
+    const target = targetIndex ?? free[(Math.random() * free.length) | 0];
+    const cells = $$(".cell");
+
+    if (targetIndex === undefined && free.length > 1) {
+      const steps = (usingCoin ? 15 : 8) + free.length * 2;
+      let pos = (Math.random() * free.length) | 0;
+      for (let s = 0; s < steps || free[pos % free.length] !== target; s++) {
+        cells.forEach((c) => c.classList.remove("hot"));
+        cells[free[pos % free.length]].classList.add("hot");
+        SFX.tick();
+        await wait(54 + Math.pow(s / steps, 2.2) * (usingCoin ? 230 : 140));
+        pos++;
+        if (s > steps + 12) break;
+      }
+    }
+
+    cells.forEach((c) => c.classList.remove("hot"));
+    const cell = cells[target];
+    cell.classList.add("hot", "win");
+    await wait(720);
+    cell.classList.remove("hot", "win");
+
+    const gift = pickNextGift();
+    state.opened.add(target);
+    const badgeEl = cell.querySelector(".done-badge");
+    if (gift.soldOut) {
+      badgeEl.textContent = "SOLD OUT";
+      badgeEl.classList.add("sold-out");
+    } else {
+      badgeEl.textContent = "✓ Đã nhận";
+      badgeEl.classList.remove("sold-out");
+    }
+    cell.classList.add("empty");
+    const led = $("#led" + target);
+    if (led) led.classList.add("off");
+
+    // Hộp 3D rơi xuống khay nhận quà
+    const dropSlot = $("#trayDropSlot");
+    dropSlot.innerHTML = `<div class="dropped-wrap">${closedBox3DSVG(target)}</div>`;
+    const dropped = dropSlot.querySelector(".dropped-wrap");
+    requestAnimationFrame(() => dropped.classList.add("drop"));
+    SFX.pop();
+    await wait(820);
+
+    const r = $("#tray").getBoundingClientRect();
+    burstConfetti(r.left + r.width / 2, r.top, gift.soldOut ? 35 : 105);
+    showReveal(gift, target);
+  } finally {
+    state.spinning = false;
+    updateCoins();
   }
-
-  cells.forEach((c) => c.classList.remove("hot"));
-  const cell = cells[target];
-  cell.classList.add("hot", "win");
-  await wait(720);
-  cell.classList.remove("hot", "win");
-
-  const gift = pickNextGift();
-  state.opened.add(target);
-  const badgeEl = cell.querySelector(".done-badge");
-  if (gift.soldOut) {
-    badgeEl.textContent = "SOLD OUT";
-    badgeEl.classList.add("sold-out");
-  } else {
-    badgeEl.textContent = "✓ Đã nhận";
-    badgeEl.classList.remove("sold-out");
-  }
-  cell.classList.add("empty");
-  const led = $("#led" + target);
-  if (led) led.classList.add("off");
-
-  // Hộp 3D rơi xuống khay nhận quà
-  const dropSlot = $("#trayDropSlot");
-  dropSlot.innerHTML = `<div class="dropped-wrap">${closedBox3DSVG(target)}</div>`;
-  const dropped = dropSlot.querySelector(".dropped-wrap");
-  requestAnimationFrame(() => dropped.classList.add("drop"));
-  SFX.pop();
-  await wait(820);
-
-  const r = $("#tray").getBoundingClientRect();
-  burstConfetti(r.left + r.width / 2, r.top, gift.soldOut ? 35 : 105);
-  showReveal(gift, target);
-  state.spinning = false;
-  updateCoins();
 }
 
 function openBox(i) {
@@ -2340,12 +2345,16 @@ function showReveal(gift, boxIndex) {
 
   $("#reveal").classList.add("show");
   if (!isSold) {
-    if (isGrandSuper) {
-      SFX.grandSurprise();
-    } else if (gift.id === "cai-nit") {
-      SFX.cheeky();
-    } else {
-      SFX.win();
+    try {
+      if (isGrandSuper) {
+        SFX.grandSurprise();
+      } else if (gift.id === "cai-nit") {
+        SFX.cheeky();
+      } else {
+        SFX.win();
+      }
+    } catch (err) {
+      console.warn("Audio SFX skipped:", err);
     }
     setTimeout(() => {
       launch(W * 0.24);
