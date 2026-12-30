@@ -42,25 +42,18 @@
 
   /* ================= TRANG TRÍ NỀN 3D ================= */
   .deco { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-  .balloon {
-    position: absolute; width: 90px; height: 110px;
-    border-radius: 50% 50% 47% 47% / 55% 55% 45% 45%;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(255,255,255,.95) 0 8%, rgba(255,255,255,.25) 22%, transparent 40%),
-      radial-gradient(circle at 55% 65%, #ff9fc3, #f36d9e 75%, #c94879 100%);
-    box-shadow: inset -10px -14px 24px rgba(140,30,75,.28), 0 18px 28px rgba(196,70,111,.14);
-    animation: sway var(--dur, 6s) ease-in-out infinite; animation-delay: var(--d, 0s);
-    transform-origin: 50% 160%;
+  .teddy-deco {
+    position: absolute; width: 108px; height: auto;
+    filter: drop-shadow(0 14px 20px rgba(190, 75, 118, 0.18));
+    animation: teddyFloat var(--dur, 6s) ease-in-out infinite;
+    animation-delay: var(--d, 0s);
+    transform-origin: 50% 55%;
+    user-select: none; -webkit-user-drag: none;
   }
-  .balloon::before {
-    content: ""; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
-    width: 14px; height: 9px; background: #e05c8d; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  @keyframes teddyFloat {
+    0%, 100% { transform: scaleX(var(--fx, 1)) rotate(-5deg) translateY(0); }
+    50% { transform: scaleX(var(--fx, 1)) rotate(5deg) translateY(-14px); }
   }
-  .balloon::after {
-    content: ""; position: absolute; left: 50%; top: calc(100% + 7px); width: 28px; height: 140px;
-    border-left: 1.8px solid rgba(170,65,105,.35); border-radius: 0 0 0 40px;
-  }
-  @keyframes sway { 0%,100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(4deg) translateY(-12px); } }
 
   .capsule {
     position: absolute; border-radius: 50%;
@@ -938,7 +931,7 @@
     .act { align-items: center; }
     .gift-name-pill { justify-content: center; }
     .hall-actions .chip:not(#wishBackBtn) span.t { display: none; }
-    .balloon { width: 58px; height: 72px; opacity: .55; }
+    .teddy-deco { width: 66px; opacity: .72; }
   }
 
   @media (max-width: 540px) {
@@ -1717,10 +1710,21 @@ function build3DCake() {
 /* ================= TRANG TRÍ NỀN ================= */
 (function buildDeco() {
   const d = $("#deco");
-  [[3, 13, 0], [8, 34, 1.2], [4, 64, .6], [85, 12, .3], [90, 34, 1.5], [86, 68, .9]].forEach(([x, y, delay]) => {
-    const b = document.createElement("div");
-    b.className = "balloon";
-    b.style.cssText = `left:${x}%;top:${y}%;--d:${-delay}s;--dur:${rand(5.5, 7.5)}s`;
+  const teddyImgs = ["assets/teddy-cream-3d.png", "assets/teddy-pink-3d.png"];
+  [
+    [2.5, 11, 0, 0, 1],
+    [6.5, 38, 1.2, 1, 1],
+    [3.0, 67, 0.6, 0, 1],
+    [85.5, 10, 0.3, 1, -1],
+    [88.5, 38, 1.5, 0, -1],
+    [85.0, 67, 0.9, 1, -1],
+  ].forEach(([x, y, delay, imgIdx, flipX]) => {
+    const b = document.createElement("img");
+    b.className = "teddy-deco";
+    b.src = teddyImgs[imgIdx];
+    b.alt = "";
+    b.setAttribute("aria-hidden", "true");
+    b.style.cssText = `left:${x}%;top:${y}%;--fx:${flipX};--d:${-delay}s;--dur:${rand(5.2, 7.2)}s`;
     d.appendChild(b);
   });
   [[17, 22, 36], [19, 46, 46], [76, 28, 42], [79, 62, 50], [15, 80, 38]].forEach(([x, y, s]) => {
