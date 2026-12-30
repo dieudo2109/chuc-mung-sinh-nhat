@@ -333,7 +333,8 @@
   }
   .box-svg-wrap svg { width: 100%; height: 100%; overflow: visible; }
   .cell:hover .box-svg-wrap { transform: translateY(-7px) scale(1.06); }
-  .cell.empty { cursor: default; }
+  .cell.empty { cursor: pointer; }
+  .cell.empty:hover .box-svg-wrap { opacity: .38; transform: translateY(-3px) scale(.98); }
   .cell.empty .box-svg-wrap { opacity: .22; filter: grayscale(.65); transform: scale(.94); }
   .cell .done-badge {
     position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) scale(.4);
@@ -413,6 +414,14 @@
       0 0 0 6px #d7c4ff,
       0 10px 22px rgba(115,65,215,.3);
     font-size: 15.5px;
+  }
+  #spinBtn.summary-mode {
+    background: linear-gradient(135deg, #f59e0b 0%, #ec4899 52%, #8b5cf6 100%);
+    box-shadow:
+      inset 0 2px 3px rgba(255,255,255,.78),
+      0 0 0 3px #fff,
+      0 0 0 6px #fde68a,
+      0 10px 24px rgba(236, 72, 153, 0.4);
   }
   #spinBtn:hover:not(:disabled) { transform: translateY(-2px); }
   #spinBtn:disabled { filter: grayscale(.55); cursor: not-allowed; opacity: .75; }
@@ -511,15 +520,35 @@
   .coll .c svg { width: 100%; height: 100%; }
   .coll .c .sil-cup { opacity: .35; }
   .coll .c.got {
+    cursor: pointer;
     background: radial-gradient(circle at 50% 35%, #ffffff, #fff2f7);
     border-color: var(--rc);
     box-shadow: 0 0 0 2px var(--rc), 0 8px 16px rgba(196,70,111,.16);
     animation: gotIt .65s cubic-bezier(.2,1.8,.4,1);
   }
   .coll .c.soldout {
+    cursor: pointer;
     background: #f8eef2; border-color: #e6c5d1;
     animation: gotIt .55s cubic-bezier(.2,1.6,.4,1);
   }
+  .coll .c.got:hover, .coll .c.soldout:hover {
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: 0 10px 20px rgba(196, 70, 111, 0.24);
+  }
+  .coll-tip {
+    font-size: 11.5px; font-weight: 700; color: var(--muted);
+    text-align: center; margin-top: 9px;
+  }
+  .btn-summary-panel {
+    width: 100%; margin-top: 10px; padding: 11px 14px; border: 0; border-radius: 14px;
+    font: 800 14.5px/1.15 var(--font-display); color: #fff;
+    background: linear-gradient(135deg, #f59e0b 0%, #ec4899 52%, #8b5cf6 100%);
+    box-shadow: inset 0 1px 2px rgba(255,255,255,.75), 0 6px 16px rgba(236, 72, 153, 0.32);
+    display: none; align-items: center; justify-content: center; gap: 7px;
+    transition: transform .2s, filter .2s;
+  }
+  .btn-summary-panel.show { display: flex; }
+  .btn-summary-panel:hover { transform: translateY(-2px); filter: brightness(1.05); }
   .coll .c.soldout svg { opacity: .62; filter: grayscale(.35); }
   .mini-sold-tag {
     position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-14deg);
@@ -839,7 +868,9 @@
   /* Hộp thoại tổng kết & thẻ cào quà ẩn */
   .final .modal { grid-template-columns: 1fr; text-align: center; max-width: 560px; padding: 26px 28px 24px; }
   .final-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 12px 0 6px; }
-  .final-item { position: relative; background: #fff; border: 1.5px solid #ffd4e3; border-radius: 14px; padding: 7px; aspect-ratio: 1; overflow: hidden; }
+  #reveal { z-index: 52; }
+  .final-item { position: relative; background: #fff; border: 1.5px solid #ffd4e3; border-radius: 14px; padding: 7px; aspect-ratio: 1; overflow: hidden; cursor: pointer; transition: transform .2s; }
+  .final-item:hover { transform: translateY(-3px) scale(1.05); }
   .final-item.won-item { border: 2px solid #ec4899; box-shadow: 0 4px 12px rgba(236,72,153,.2); }
   .final-item.soldout { background: #f8eef2; border-color: #e4cad4; }
   .final-item.soldout svg { opacity: .55; filter: grayscale(.35); }
@@ -1176,6 +1207,8 @@
         <div class="card">
           <h3>Quà đã nhận (<span id="collCount">0</span>/2) · Mở (<span id="openCountTxt">0</span>/6)</h3>
           <div class="coll" id="coll"></div>
+          <div class="coll-tip" id="collTip" style="display:none">💡 Bấm vào từng ô quà để xem lại hộp lúc mở</div>
+          <button class="btn-summary-panel" id="summaryPanelBtn">🎊 Tổng kết quà</button>
           <div class="odds-title">Tỷ lệ độ hiếm quà tặng</div>
           <div class="odds">
             <div><span>⚪ Thường</span><b>50%</b></div>
@@ -2097,10 +2130,13 @@ const state = {
   openOrder: 0,
   soldOutRemaining: [...CONFIG.soldOutPool],
   opened: new Set(),
+  boxMap: {},
   collected: [],
   wonGifts: [],
   spinning: false,
   current: null,
+  isReplay: false,
+  scratchDone: false,
 };
 
 function buildHall() {
@@ -2138,17 +2174,21 @@ function updateCoins() {
   $("#coinTxt").textContent = `${state.coins} XU`;
   $("#coinTxt2").textContent = `${state.coins} XU`;
   const btn = $("#spinBtn");
+  const sumBtn = $("#summaryPanelBtn");
   const allDone = state.opened.size >= 6;
+  if (sumBtn) sumBtn.classList.toggle("show", allDone);
   if (allDone) {
-    btn.disabled = true;
+    btn.disabled = false;
     btn.classList.remove("peek-mode");
-    btn.innerHTML = `✓ Đã mở hết 6 hộp`;
+    btn.classList.add("summary-mode");
+    btn.innerHTML = `🎊 Tổng kết quà`;
   } else if (state.coins > 0) {
     btn.disabled = state.spinning;
-    btn.classList.remove("peek-mode");
+    btn.classList.remove("peek-mode", "summary-mode");
     btn.innerHTML = `<span class="coin"></span> Bỏ xu &amp; Quay`;
   } else {
     btn.disabled = state.spinning;
+    btn.classList.remove("summary-mode");
     btn.classList.add("peek-mode");
     btn.innerHTML = `👀 Mở xem hộp còn lại`;
   }
@@ -2230,6 +2270,9 @@ async function runSpin(targetIndex) {
     cell.classList.remove("hot", "win");
 
     const gift = pickNextGift();
+    gift.boxIndex = target;
+    gift.saved = false;
+    state.boxMap[target] = gift;
     state.opened.add(target);
     const badgeEl = cell.querySelector(".done-badge");
     if (gift.soldOut) {
@@ -2261,13 +2304,26 @@ async function runSpin(targetIndex) {
 }
 
 function openBox(i) {
-  if (state.opened.has(i) || state.spinning) return;
+  if (state.spinning) return;
+  if (state.opened.has(i)) {
+    const prevGift = state.boxMap[i];
+    if (prevGift) showReveal(prevGift, i, true);
+    return;
+  }
   runSpin(i);
 }
-$("#spinBtn").onclick = () => runSpin();
+$("#spinBtn").onclick = () => {
+  if (state.opened.size >= 6) {
+    showFinal();
+    return;
+  }
+  runSpin();
+};
+$("#summaryPanelBtn").onclick = () => showFinal();
 
-function showReveal(gift, boxIndex) {
+function showReveal(gift, boxIndex, isReplay = false) {
   state.current = gift;
+  state.isReplay = isReplay;
   const rar = RARITY[gift.rarity];
   const isSold = !!gift.soldOut;
   const isGrandSuper = !isSold && gift.rarity === "super";
@@ -2311,8 +2367,13 @@ function showReveal(gift, boxIndex) {
         ? "Khoan đã... món quà khởi động nhân phẩm!"
         : "Chúc mừng bạn nhận được hộp quà đặc biệt!";
     rvSub.classList.remove("sold-won");
-    saveBtn.className = "btn-save";
-    saveBtn.textContent = "🤍 Lưu kỷ niệm";
+    if (gift.saved) {
+      saveBtn.className = "btn-save saved";
+      saveBtn.textContent = "💖 Đã lưu vào bộ sưu tập";
+    } else {
+      saveBtn.className = "btn-save";
+      saveBtn.textContent = "🤍 Lưu kỷ niệm";
+    }
   }
 
   $("#rvTitle").textContent = gift.title;
@@ -2322,26 +2383,34 @@ function showReveal(gift, boxIndex) {
   $("#rvDesc").textContent = gift.desc.trim();
 
   const remainingBoxes = 6 - state.opened.size;
-  $("#nextBtn").textContent =
-    remainingBoxes > 0
-      ? state.coins > 0
-        ? "Mở hộp tiếp theo (còn 1 xu) →"
-        : `Mở xem hộp còn lại (${remainingBoxes} hộp) →`
-      : "Xem lời chúc tổng kết →";
+  if (isReplay) {
+    $("#nextBtn").textContent = "← Đóng & quay lại";
+  } else {
+    $("#nextBtn").textContent =
+      remainingBoxes > 0
+        ? state.coins > 0
+          ? "Mở hộp tiếp theo (còn 1 xu) →"
+          : `Mở xem hộp còn lại (${remainingBoxes} hộp) →`
+        : "Xem lời chúc tổng kết →";
+  }
 
-  // Đưa mô hình 3D vào ô Bộ sưu tập bên phải
-  const idx = state.collected.length;
-  state.collected.push(gift);
-  if (!isSold) state.wonGifts.push(gift);
-  const cellC = $("#col" + idx);
-  cellC.innerHTML =
-    renderCollectibleSVG(gift.id) +
-    (isSold ? `<span class="mini-sold-tag">SOLD OUT</span>` : "");
-  cellC.classList.add(isSold ? "soldout" : "got");
-  if (!isSold) cellC.style.setProperty("--rc", rar.color);
-  cellC.title = isSold ? `${gift.title} (SOLD OUT)` : gift.title;
-  $("#collCount").textContent = state.wonGifts.length;
-  $("#openCountTxt").textContent = state.collected.length;
+  // Chỉ ghi nhận vào Bộ sưu tập ở lần mở đầu tiên (!isReplay)
+  if (!isReplay) {
+    const idx = state.collected.length;
+    state.collected.push(gift);
+    if (!isSold) state.wonGifts.push(gift);
+    const cellC = $("#col" + idx);
+    cellC.innerHTML =
+      renderCollectibleSVG(gift.id) +
+      (isSold ? `<span class="mini-sold-tag">SOLD OUT</span>` : "");
+    cellC.classList.add(isSold ? "soldout" : "got");
+    if (!isSold) cellC.style.setProperty("--rc", rar.color);
+    cellC.title = `Bấm để xem lại: ${gift.title}${isSold ? " (SOLD OUT)" : ""}`;
+    cellC.onclick = () => showReveal(gift, boxIndex, true);
+    $("#collCount").textContent = state.wonGifts.length;
+    $("#openCountTxt").textContent = state.collected.length;
+    $("#collTip").style.display = "block";
+  }
 
   $("#reveal").classList.add("show");
   if (!isSold) {
@@ -2373,9 +2442,10 @@ function showReveal(gift, boxIndex) {
 }
 
 function closeReveal() {
+  const wasReplay = state.isReplay;
   $("#reveal").classList.remove("show");
   $("#trayDropSlot").innerHTML = "";
-  if (state.opened.size >= 6) setTimeout(showFinal, 480);
+  if (!wasReplay && state.opened.size >= 6) setTimeout(showFinal, 480);
 }
 $("#xBtn").onclick = closeReveal;
 
@@ -2384,12 +2454,17 @@ $("#saveBtn").onclick = (e) => {
   if (b.classList.contains("saved") || b.classList.contains("sold-disabled")) return;
   b.classList.add("saved");
   b.textContent = "💖 Đã lưu vào bộ sưu tập";
+  if (state.current) state.current.saved = true;
   const r = b.getBoundingClientRect();
   burstConfetti(r.left + r.width / 2, r.top, 55, 6);
   toast(`Đã lưu kỷ niệm “${state.current.title}” 💗`);
 };
 
 $("#nextBtn").onclick = async () => {
+  if (state.isReplay) {
+    closeReveal();
+    return;
+  }
   const hasMore = state.opened.size < 6;
   closeReveal();
   if (hasMore) {
@@ -2406,6 +2481,12 @@ function initScratchCard() {
   const cv = $("#scratchCanvas");
   const card = $("#scratchCard");
   const hint = $("#scratchHint");
+  if (state.scratchDone) {
+    cv.classList.add("cleared");
+    card.classList.add("revealed");
+    hint.textContent = "🎉 Phần quà ẩn đã mở khóa:";
+    return;
+  }
   cv.classList.remove("cleared");
   card.classList.remove("revealed");
   hint.textContent = "Dùng ngón tay hoặc chuột cào lớp nhũ vàng bên dưới để mở";
@@ -2504,6 +2585,7 @@ function initScratchCard() {
       }
       if (total > 0 && clearPixels / total >= 0.42) {
         done = true;
+        state.scratchDone = true;
         cv.classList.add("cleared");
         card.classList.add("revealed");
         hint.textContent = "🎉 Hộ biến! Phần quà ẩn đã lộ diện:";
@@ -2538,12 +2620,18 @@ function showFinal() {
   $("#finalText").innerHTML = `Chúc mừng <b>${escapeHtml(CONFIG.name)}</b> đã khám phá hết 6 hộp bí mật ngày <b>${escapeHtml(CONFIG.date)}</b>!<br />Bạn đã rinh về <b>Cái Nịt Huyền Thoại</b> cùng phần quà <b>Siêu Hiếm: Bộ Sổ Tay Tweed &amp; Bình Giữ Nhiệt Champagne Gold</b> ✨ Chúc bạn tuổi mới luôn rạng rỡ, mạnh khỏe và tràn ngập niềm vui 🎉`;
   $("#finalIcons").innerHTML = state.collected
     .map(
-      (g) => `<div class="final-item ${g.soldOut ? "soldout" : "won-item"}" title="${escapeHtml(g.title)}">
+      (g, idx) => `<div class="final-item ${g.soldOut ? "soldout" : "won-item"}" data-cidx="${idx}" title="Bấm để xem lại: ${escapeHtml(g.title)}">
         ${renderCollectibleSVG(g.id)}
         ${g.soldOut ? `<span class="mini-sold-tag">SOLD OUT</span>` : ""}
       </div>`
     )
     .join("");
+  $$("#finalIcons .final-item").forEach((el) => {
+    el.onclick = () => {
+      const g = state.collected[+el.dataset.cidx];
+      if (g) showReveal(g, g.boxIndex ?? 0, true);
+    };
+  });
   $("#finalBox").classList.add("show");
   initScratchCard();
   autoFire = true;
