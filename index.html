@@ -1268,10 +1268,10 @@ const CONFIG = {
       rarity: "golden",
     },
     {
-      id: "banh-chung-3d",
-      title: "Bánh Chưng Xanh Lộc Tết 2027",
-      desc: "Một chiếc Bánh Chưng lá dong xanh mướt chuẩn vị Tết! Rất tiếc đã hết lượt xu nên đành ngắm dấu SOLD OUT thôi nha 😆",
-      rarity: "common",
+      id: "voucher-7ngay-3d",
+      title: "Voucher “Bán Hàng Hộ 7 Ngày”",
+      desc: "Đặc quyền VIP: tha hồ đi chơi nghỉ ngơi, có người bán hàng hộ trọn 7 ngày liền! Tiếc quá hết 2 xu mất rồi nên siêu voucher này đã đóng dấu SOLD OUT nha 😆",
+      rarity: "golden",
     },
     {
       id: "matcha-3cups-3d",
@@ -1341,11 +1341,11 @@ function renderCollectibleSVG(id) {
         <image href="assets/money-1m-3d.png" x="12" y="4" width="156" height="178" preserveAspectRatio="xMidYMid meet"/>
       </svg>`;
 
-    case "banh-chung-3d":
-      /* Mô hình 3D Bánh Chưng xanh lá dong buộc lạt */
+    case "voucher-7ngay-3d":
+      /* Mô hình 3D Voucher VIP Bán Hàng Hộ 7 Ngày */
       return `<svg viewBox="0 0 180 210" fill="none">
-        <ellipse cx="90" cy="112" rx="70" ry="60" fill="rgba(165, 235, 165, 0.32)"/>
-        <image href="assets/banh-chung-3d.png" x="8" y="16" width="164" height="158" preserveAspectRatio="xMidYMid meet"/>
+        <ellipse cx="90" cy="108" rx="76" ry="62" fill="rgba(255, 200, 145, 0.36)"/>
+        <image href="assets/voucher-7ngay-3d.png" x="2" y="14" width="176" height="158" preserveAspectRatio="xMidYMid meet"/>
       </svg>`;
 
     case "matcha-3cups-3d":
@@ -1713,10 +1713,104 @@ function initAudio() {
   sfx = actx.createGain(); sfx.gain.value = 0.6; sfx.connect(actx.destination);
   playLoop();
 }
+function brassNote(f, t, dur, vol) {
+  const o1 = actx.createOscillator(), o2 = actx.createOscillator();
+  const flt = actx.createBiquadFilter(), g = actx.createGain();
+  o1.type = "sawtooth"; o1.frequency.setValueAtTime(f, t);
+  o2.type = "triangle"; o2.frequency.setValueAtTime(f * 1.003, t);
+  flt.type = "lowpass";
+  flt.frequency.setValueAtTime(900, t);
+  flt.frequency.exponentialRampToValueAtTime(2800, t + 0.045);
+  flt.frequency.exponentialRampToValueAtTime(1750, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.022);
+  g.gain.exponentialRampToValueAtTime(vol * 0.72, t + Math.min(0.14, dur * 0.5));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o1.connect(flt); o2.connect(flt); flt.connect(g); g.connect(sfx);
+  o1.start(t); o2.start(t);
+  o1.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+}
+function popperBurst(t, vol = 0.42) {
+  // Tiếng nổ pháo giấy "BỤP - XÈO!" sống động
+  const thump = actx.createOscillator(), tg = actx.createGain();
+  thump.type = "sine";
+  thump.frequency.setValueAtTime(195, t);
+  thump.frequency.exponentialRampToValueAtTime(48, t + 0.14);
+  tg.gain.setValueAtTime(vol * 1.15, t);
+  tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+  thump.connect(tg); tg.connect(sfx);
+  thump.start(t); thump.stop(t + 0.18);
+
+  const len = Math.floor(actx.sampleRate * 0.28);
+  const buf = actx.createBuffer(1, len, actx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
+  const src = actx.createBufferSource(), bp = actx.createBiquadFilter(), ng = actx.createGain();
+  src.buffer = buf;
+  bp.type = "bandpass"; bp.frequency.value = 2100; bp.Q.value = 0.85;
+  ng.gain.setValueAtTime(vol, t);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.27);
+  src.connect(bp); bp.connect(ng); ng.connect(sfx);
+  src.start(t);
+}
 const SFX = {
   tick() { if (!actx || !soundOn) return; tone(1380, actx.currentTime, 0.05, 0.12, "square", sfx); },
   coin() { if (!actx || !soundOn) return; const t = actx.currentTime; tone(988, t, 0.12, 0.2, "square", sfx); tone(1319, t + 0.09, 0.3, 0.2, "square", sfx); },
   win() { if (!actx || !soundOn) return; const t = actx.currentTime; ["C5", "E5", "G5", "C6", "E6"].forEach((n, i) => tone(freq(n), t + i * 0.08, 0.5, 0.18, "triangle", sfx)); },
+  cheeky() {
+    // Âm thanh trêu đùa hài hước khi mở hộp 1 ra "Cái Nịt"
+    if (!actx || !soundOn) return;
+    if (actx.state === "suspended") actx.resume();
+    const t = actx.currentTime;
+    [["G4", 0, 0.16], ["F#4", 0.17, 0.16], ["F4", 0.34, 0.18], ["E4", 0.53, 0.48]].forEach(([n, dt, d]) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(freq(n), t + dt);
+      if (n === "E4") o.frequency.linearRampToValueAtTime(freq("Eb4"), t + dt + d);
+      g.gain.setValueAtTime(0.0001, t + dt);
+      g.gain.exponentialRampToValueAtTime(0.28, t + dt + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dt + d);
+      o.connect(g); g.connect(sfx);
+      o.start(t + dt); o.stop(t + dt + d + 0.04);
+    });
+  },
+  grandSurprise() {
+    // Âm thanh BẤT NGỜ HOÀNH TRÁNG (Pháo giấy nổ + Đàn hạc phép thuật + Kèn Fanfare chiến thắng + Chuông lấp lánh) khi mở hộp Siêu Hiếm thứ 2!
+    if (!actx || !soundOn) return;
+    if (actx.state === "suspended") actx.resume();
+    const t = actx.currentTime;
+
+    // Tạm hạ nhỏ nhạc nền 2.6 giây để âm thanh bất ngờ vang rền nổi bật hoàn toàn
+    if (master) {
+      master.gain.cancelScheduledValues(t);
+      master.gain.setTargetAtTime(0.09, t, 0.03);
+      master.gain.setTargetAtTime(0.5, t + 2.4, 0.35);
+    }
+
+    // 1. Tiếng pháo giấy nổ BỤP! ngay khoảnh khắc bung nắp hộp
+    popperBurst(t, 0.5);
+
+    // 2. Chuỗi đàn hạc phép thuật vuốt nhanh lên cao gây bất ngờ
+    ["C5", "D5", "E5", "G5", "A5", "C6", "D6", "E6", "G6"].forEach((n, i) => {
+      tone(freq(n), t + 0.04 + i * 0.032, 0.38, 0.22, "sine", sfx);
+    });
+
+    // 3. Kèn Fanfare Hoàng Gia chiến thắng "TA-DA-DA-DAAAAA!!"
+    brassNote(freq("G4"), t + 0.32, 0.13, 0.32);
+    brassNote(freq("C5"), t + 0.44, 0.13, 0.34);
+    brassNote(freq("E5"), t + 0.56, 0.13, 0.36);
+    brassNote(freq("G5"), t + 0.68, 0.15, 0.40);
+    // Hợp âm đại thắng ngân vang rực rỡ + pháo giấy đợt 2
+    popperBurst(t + 0.84, 0.38);
+    ["C4", "C5", "E5", "G5", "C6"].forEach((n, idx) => {
+      brassNote(freq(n), t + 0.84, 1.45, idx === 4 ? 0.34 : 0.26);
+    });
+
+    // 4. Chuông pha lê lấp lánh ngân cao trên đỉnh hợp âm
+    ["E6", "G6", "C7", "G6", "C7"].forEach((n, i) => {
+      tone(freq(n), t + 0.92 + i * 0.14, 0.65, 0.24, "triangle", sfx);
+    });
+  },
   pop() { if (!actx || !soundOn) return; const t = actx.currentTime; tone(580, t, 0.15, 0.2, "sine", sfx); tone(920, t + 0.05, 0.2, 0.15, "sine", sfx); },
   stamp() { if (!actx || !soundOn) return; const t = actx.currentTime; tone(155, t, 0.16, 0.34, "triangle", sfx); tone(98, t + 0.02, 0.22, 0.28, "sawtooth", sfx); },
 };
@@ -2180,7 +2274,13 @@ function showReveal(gift, boxIndex) {
 
   $("#reveal").classList.add("show");
   if (!isSold) {
-    SFX.win();
+    if (isGrandSuper) {
+      SFX.grandSurprise();
+    } else if (gift.id === "cai-nit") {
+      SFX.cheeky();
+    } else {
+      SFX.win();
+    }
     setTimeout(() => {
       launch(W * 0.24);
       launch(W * 0.76);
