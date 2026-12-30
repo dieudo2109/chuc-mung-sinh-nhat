@@ -836,13 +836,50 @@
   }
   .link-next:hover { color: var(--pink-deep); transform: translateX(4px); }
 
-  /* Hộp thoại tổng kết & luật chơi */
-  .final .modal { grid-template-columns: 1fr; text-align: center; max-width: 560px; }
-  .final-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 16px 0 6px; }
+  /* Hộp thoại tổng kết & thẻ cào quà ẩn */
+  .final .modal { grid-template-columns: 1fr; text-align: center; max-width: 560px; padding: 26px 28px 24px; }
+  .final-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 12px 0 6px; }
   .final-item { position: relative; background: #fff; border: 1.5px solid #ffd4e3; border-radius: 14px; padding: 7px; aspect-ratio: 1; overflow: hidden; }
   .final-item.won-item { border: 2px solid #ec4899; box-shadow: 0 4px 12px rgba(236,72,153,.2); }
   .final-item.soldout { background: #f8eef2; border-color: #e4cad4; }
   .final-item.soldout svg { opacity: .55; filter: grayscale(.35); }
+
+  .secret-wrap {
+    margin-top: 12px; padding: 12px 14px 14px; border-radius: 20px;
+    background: linear-gradient(135deg, rgba(255, 249, 226, 0.92), rgba(255, 236, 246, 0.92));
+    border: 1.8px solid #fbd38d;
+    box-shadow: 0 8px 22px rgba(217, 119, 6, 0.12);
+  }
+  .secret-title {
+    font: 800 15px/1.25 var(--font-display); color: #b45309;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .secret-hint {
+    font-size: 12px; font-weight: 700; color: #9a5b76; margin: 3px 0 9px;
+  }
+  .scratch-card {
+    position: relative; width: min(100%, 420px); height: 78px; margin: 0 auto;
+    border-radius: 16px; overflow: hidden; user-select: none; -webkit-user-select: none;
+    background: linear-gradient(95deg, #fffdf2 0%, #ffe9f3 52%, #fff6d6 100%);
+    border: 2.5px dashed #f59e0b;
+    box-shadow: inset 0 2px 10px rgba(245, 158, 11, 0.16), 0 6px 16px rgba(190, 65, 110, 0.12);
+    display: grid; place-items: center; padding: 8px 14px;
+  }
+  .scratch-prize {
+    font: 800 clamp(14.5px, 3.8vw, 17.5px)/1.3 var(--font-display);
+    color: #be185d; text-align: center; z-index: 1;
+    transition: transform .45s cubic-bezier(.2, 1.7, .4, 1);
+  }
+  .scratch-card.revealed .scratch-prize {
+    transform: scale(1.06);
+  }
+  #scratchCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3;
+    pointer-events: auto; touch-action: none; cursor: grab;
+    border-radius: 13px; transition: opacity .5s ease;
+  }
+  #scratchCanvas:active { cursor: grabbing; }
+  #scratchCanvas.cleared { opacity: 0; pointer-events: none; }
   .rules ul { text-align: left; margin-top: 12px; line-height: 1.9; padding-left: 20px; color: #664957; font-size: 14.5px; }
 
   #toast {
@@ -963,7 +1000,10 @@
     .btn-save { width: 100%; justify-content: center; padding: 12px 18px; font-size: 14.5px; }
 
     /* Màn tổng kết 6 hộp xếp 3 cột x 2 hàng rõ đẹp trên điện thoại */
-    .final-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 280px; margin: 14px auto 6px; }
+    .final .modal { padding: 20px 15px 18px; }
+    .final-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 252px; margin: 10px auto 4px; }
+    .secret-wrap { margin-top: 10px; padding: 10px 10px 12px; }
+    .scratch-card { height: 74px; }
   }
 
   @media (max-width: 375px) {
@@ -1202,9 +1242,20 @@
       <div class="info">
         <span class="badge">🎊 HOÀN THÀNH KHÁM PHÁ 6/6</span>
         <h2>Chúc Mừng Sinh Nhật!</h2>
-        <p id="finalText" style="margin-top:6px"></p>
+        <p id="finalText" style="margin-top:4px"></p>
         <div class="final-grid" id="finalIcons"></div>
-        <div class="act" style="align-items:center">
+
+        <!-- Thẻ cào phần quà ẩn đặc biệt -->
+        <div class="secret-wrap">
+          <div class="secret-title">✨ Vẫn còn 1 phần quà ẩn đang chờ! ✨</div>
+          <div class="secret-hint" id="scratchHint">Dùng ngón tay hoặc chuột cào lớp nhũ vàng bên dưới để mở</div>
+          <div class="scratch-card" id="scratchCard">
+            <div class="scratch-prize">🍽️ Đừng quên còn bữa ăn bạn phải mời! 😄</div>
+            <canvas id="scratchCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="act" style="align-items:center;margin-top:14px">
           <button class="btn-pink" id="backToHallBtn">← Trở lại sảnh quà</button>
         </div>
       </div>
@@ -1813,6 +1864,21 @@ const SFX = {
   },
   pop() { if (!actx || !soundOn) return; const t = actx.currentTime; tone(580, t, 0.15, 0.2, "sine", sfx); tone(920, t + 0.05, 0.2, 0.15, "sine", sfx); },
   stamp() { if (!actx || !soundOn) return; const t = actx.currentTime; tone(155, t, 0.16, 0.34, "triangle", sfx); tone(98, t + 0.02, 0.22, 0.28, "sawtooth", sfx); },
+  scratch() {
+    if (!actx || !soundOn) return;
+    const now = performance.now();
+    if (now - (SFX._lastScratch || 0) < 70) return;
+    SFX._lastScratch = now;
+    const t = actx.currentTime;
+    const len = Math.floor(actx.sampleRate * 0.055);
+    const buf = actx.createBuffer(1, len, actx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.35;
+    const src = actx.createBufferSource(), flt = actx.createBiquadFilter(), g = actx.createGain();
+    src.buffer = buf; flt.type = "bandpass"; flt.frequency.value = 3200; flt.Q.value = 1.4;
+    g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    src.connect(flt); flt.connect(g); g.connect(sfx); src.start(t);
+  },
 };
 function setSound(on) {
   soundOn = on;
@@ -2327,8 +2393,140 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function initScratchCard() {
+  const cv = $("#scratchCanvas");
+  const card = $("#scratchCard");
+  const hint = $("#scratchHint");
+  cv.classList.remove("cleared");
+  card.classList.remove("revealed");
+  hint.textContent = "Dùng ngón tay hoặc chuột cào lớp nhũ vàng bên dưới để mở";
+
+  requestAnimationFrame(() => {
+    const w = Math.max(240, Math.round(card.clientWidth || 360));
+    const h = Math.max(68, Math.round(card.clientHeight || 78));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Vẽ lớp nhũ vàng kim loại óng ánh
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, "#e2a21a");
+    grad.addColorStop(0.24, "#ffe999");
+    grad.addColorStop(0.5, "#d89013");
+    grad.addColorStop(0.76, "#fff0b3");
+    grad.addColorStop(1, "#c87f0e");
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Vệt ánh kim chéo & hạt nhũ lấp lánh
+    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+    for (let x = -h; x < w + h; x += 26) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 11, 0);
+      ctx.lineTo(x - 18, h);
+      ctx.lineTo(x - 29, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (let i = 0; i < 65; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.55)" : "rgba(165,98,0,0.22)";
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, Math.random() * 1.8 + 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Dòng chữ mời cào trên mặt nhũ vàng
+    ctx.fillStyle = "#6b3c00";
+    ctx.font = '800 13.5px "Nunito", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🪙 CÀO NHẸ TẠI ĐÂY ĐỂ MỞ QUÀ ẨN 🪙", w / 2, h / 2);
+
+    let drawing = false;
+    let done = false;
+    let lx = 0, ly = 0;
+    let moveCount = 0;
+
+    function posFromEvent(e) {
+      const r = cv.getBoundingClientRect();
+      const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+      const sx = r.width > 0 ? w / r.width : 1;
+      const sy = r.height > 0 ? h / r.height : 1;
+      return [(pt.clientX - r.left) * sx, (pt.clientY - r.top) * sy];
+    }
+
+    function scratchTo(x, y, start) {
+      if (done) return;
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 30;
+      ctx.beginPath();
+      if (start) {
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+      lx = x; ly = y;
+      SFX.scratch();
+      moveCount++;
+      if (moveCount % 5 === 0) checkCleared();
+    }
+
+    function checkCleared() {
+      if (done) return;
+      // Kiểm tra tỷ lệ vùng trung tâm thẻ đã được cào mở
+      const sx = Math.floor(cv.width * 0.12);
+      const sy = Math.floor(cv.height * 0.18);
+      const sw = Math.max(1, Math.floor(cv.width * 0.76));
+      const sh = Math.max(1, Math.floor(cv.height * 0.64));
+      const img = ctx.getImageData(sx, sy, sw, sh).data;
+      let clearPixels = 0, total = 0;
+      for (let i = 3; i < img.length; i += 32) {
+        total++;
+        if (img[i] < 110) clearPixels++;
+      }
+      if (total > 0 && clearPixels / total >= 0.42) {
+        done = true;
+        cv.classList.add("cleared");
+        card.classList.add("revealed");
+        hint.textContent = "🎉 Hộ biến! Phần quà ẩn đã lộ diện:";
+        SFX.cheeky();
+        const cr = card.getBoundingClientRect();
+        burstConfetti(cr.left + cr.width / 2, cr.top + cr.height / 2, 70, 7);
+      }
+    }
+
+    cv.ontouchmove = (e) => { if (!done) e.preventDefault(); };
+    cv.onpointerdown = (e) => {
+      if (done) return;
+      drawing = true;
+      if (cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
+      const [x, y] = posFromEvent(e);
+      scratchTo(x, y, true);
+    };
+    cv.onpointermove = (e) => {
+      if (!drawing || done) return;
+      const [x, y] = posFromEvent(e);
+      scratchTo(x, y, false);
+    };
+    cv.onpointerup = cv.onpointercancel = () => {
+      if (!drawing) return;
+      drawing = false;
+      checkCleared();
+    };
+  });
+}
+
 function showFinal() {
-  $("#finalText").innerHTML = `Chúc mừng <b>${escapeHtml(CONFIG.name)}</b> đã khám phá hết 6 hộp bí mật ngày <b>${escapeHtml(CONFIG.date)}</b>!<br />Bạn đã rinh về <b>Cái Nịt Huyền Thoại</b> cùng phần quà <b>Siêu Hiếm: Bộ Sổ Tay Tweed &amp; Bình Giữ Nhiệt Champagne Gold</b> ✨ Chúc bạn tuổi mới luôn rạng rỡ, mạnh khỏe và tràn ngập niềm vui 🎉<div style="margin-top:12px;padding:9px 16px;border-radius:14px;background:linear-gradient(90deg,#fff4d6,#ffe6f1);border:1.5px dashed #f59e0b;color:#b81d68;font-weight:800;font-size:15.5px;display:inline-block">🍽️ Đừng quên bữa ăn bạn mời nhé 😄</div>`;
+  $("#finalText").innerHTML = `Chúc mừng <b>${escapeHtml(CONFIG.name)}</b> đã khám phá hết 6 hộp bí mật ngày <b>${escapeHtml(CONFIG.date)}</b>!<br />Bạn đã rinh về <b>Cái Nịt Huyền Thoại</b> cùng phần quà <b>Siêu Hiếm: Bộ Sổ Tay Tweed &amp; Bình Giữ Nhiệt Champagne Gold</b> ✨ Chúc bạn tuổi mới luôn rạng rỡ, mạnh khỏe và tràn ngập niềm vui 🎉`;
   $("#finalIcons").innerHTML = state.collected
     .map(
       (g) => `<div class="final-item ${g.soldOut ? "soldout" : "won-item"}" title="${escapeHtml(g.title)}">
@@ -2338,6 +2536,7 @@ function showFinal() {
     )
     .join("");
   $("#finalBox").classList.add("show");
+  initScratchCard();
   autoFire = true;
   rainConfetti();
   setTimeout(() => (autoFire = false), 6500);
